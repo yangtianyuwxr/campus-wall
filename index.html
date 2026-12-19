@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校园墙 · 有事没事，贴一张</title>
+<meta name="description" content="校园墙：一个可以贴失物招领、找搭子、二手、求帮忙、表白和随便聊的校园留言墙，纯静态单页，无需后端。">
+<meta name="author" content="杨天宇">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23b4452b'/><text x='32' y='46' font-size='36' text-anchor='middle' fill='%23fffaf2' font-family='serif'>墙</text></svg>">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+  :root{
+    --paper:#f6f1e6;
+    --card:#fffdf7;
+    --ink:#241f19;
+    --muted:#7d7263;
+    --line:#e4d9c5;
+    --accent:#b4452b;
+    --accent-soft:#f2ded4;
+    --green:#2f6b5e;
+    --green-soft:#ddeae4;
+    --shadow:0 1px 0 rgba(60,40,20,.04), 0 14px 30px -22px rgba(70,50,25,.65);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--paper);
+    background-image:radial-gradient(rgba(120,95,60,.10) 1px, transparent 1px);
+    background-size:22px 22px;
+    color:var(--ink);
+    font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    font-weight:400;
+    line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--accent-soft);color:var(--ink)}
+  a{color:inherit}
+  button,input,select,textarea{font:inherit;color:inherit}
+
+  /* ===== 顶栏 ===== */
+  .topbar{
+    position:sticky;top:0;z-index:30;
+    background:rgba(246,241,230,.92);
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:16px;height:62px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .mark{
+    width:30px;height:30px;border-radius:8px;flex:none;
+    background:var(--accent);color:#fff8ef;
+    display:flex;align-items:center;justify-content:center;
+    font-family:"Noto Serif SC",serif;font-weight:900;font-size:16px;
+    transform:rotate(-3deg);
+    box-shadow:0 4px 10px -6px rgba(180,69,43,.9);
+  }
+  .brand-txt{display:flex;flex-direction:column;line-height:1.15}
+  .brand-txt strong{font-family:"Noto Serif SC",serif;font-size:17px;letter-spacing:.5px}
+  .brand-txt small{font-size:11.5px;color:var(--muted);letter-spacing:.3px}
+  .bar-meta{font-size:12.5px;color:var(--muted);text-align:right;line-height:1.4}
+  .bar-meta b{color:var(--ink);font-weight:500}
+  .bar-right{display:flex;align-items:center;gap:14px}
+  .login-btn{
+    border:1px solid var(--line);background:#fffdf7;border-radius:8px;
+    font-size:12.5px;color:#544a3d;padding:6px 12px;cursor:pointer;
+    white-space:nowrap;transition:.15s ease;
+  }
+  .login-btn:hover{border-color:#c9b79b;color:var(--ink)}
+  .login-btn.admin{background:var(--green);border-color:var(--green);color:#f3faf6}
+  .login-btn.admin:hover{background:#285a4f;color:#f3faf6}
+
+  /* ===== 登录弹层 ===== */
+  .mask{
+    position:fixed;inset:0;z-index:80;display:none;
+    align-items:center;justify-content:center;padding:20px;
+    background:rgba(36,31,25,.42);backdrop-filter:blur(2px);
+  }
+  .mask.open{display:flex}
+  .modal{
+    width:100%;max-width:352px;background:var(--card);
+    border:1px solid var(--line);border-radius:16px;padding:22px;
+    box-shadow:0 34px 60px -30px rgba(40,25,10,.75);
+    animation:pop .22s ease both;
+  }
+  .modal h3{font-family:"Noto Serif SC",serif;font-size:18px;font-weight:600;margin:0 0 5px}
+  .modal .sub{margin:0 0 18px;font-size:12.5px;color:var(--muted);line-height:1.7}
+  .modal label{display:block;font-size:12px;color:var(--muted);margin-bottom:12px}
+  .modal input{
+    display:block;width:100%;margin-top:5px;outline:none;
+    border:1px solid var(--line);background:#fbf7ee;border-radius:8px;
+    padding:9px 10px;font-size:14px;
+  }
+  .modal input:focus{border-color:#c9b79b;background:#fffdf7}
+  .modal .err{color:var(--accent);font-size:12px;min-height:17px;margin:-2px 0 6px}
+  .modal .row{display:flex;gap:8px}
+  .modal .row button{flex:1;border-radius:8px;padding:9px 0;font-size:13.5px;cursor:pointer;border:1px solid transparent}
+  .modal .primary{border:0;background:var(--accent);color:#fffaf2}
+  .modal .primary:hover{background:#a03a22}
+  .modal .ghost{border-color:var(--line);background:transparent;color:#544a3d}
+  .modal .ghost:hover{background:#f4ede0}
+  .modal .demo{
+    margin-top:15px;border-top:1px dashed var(--line);padding-top:11px;
+    font-size:11.5px;line-height:1.75;color:#a99e8c;
+  }
+  .act.del{margin-left:auto;color:#b4452b}
+  .act.del:hover{color:#8f2f18}
+
+  /* ===== 头部说两句 ===== */
+  .intro{padding:44px 0 26px;max-width:640px}
+  .kicker{
+    font-size:12.5px;letter-spacing:2px;color:var(--accent);
+    text-transform:uppercase;margin-bottom:14px;
+  }
+  .intro h1{
+    font-family:"Noto Serif SC",serif;font-weight:900;
+    font-size:clamp(30px,5vw,46px);line-height:1.25;
+    margin:0 0 14px;letter-spacing:-.5px;
+  }
+  .intro h1 em{font-style:normal;position:relative;white-space:nowrap}
+  .intro h1 em::after{
+    content:"";position:absolute;left:-2px;right:-2px;bottom:4px;height:9px;
+    background:var(--accent-soft);z-index:-1;
+  }
+  .intro p{margin:0;color:#4a4238;font-size:15.5px;max-width:520px}
+  .intro p b{font-weight:500;border-bottom:1px solid var(--line)}
+
+  /* ===== 布局 ===== */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:34px;padding-bottom:70px;align-items:start}
+
+  /* ===== 发帖框 ===== */
+  .composer{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    box-shadow:var(--shadow);padding:16px;margin-bottom:22px;position:relative;
+  }
+  .composer:focus-within{border-color:#c9b79b}
+  .composer textarea{
+    width:100%;min-height:88px;resize:vertical;border:0;outline:none;background:transparent;
+    font-size:15px;line-height:1.75;padding:2px 4px;
+  }
+  .composer textarea::placeholder{color:#a99e8c}
+  .composer-row{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    border-top:1px dashed var(--line);margin-top:10px;padding-top:12px;
+  }
+  .field{
+    display:flex;align-items:center;gap:6px;
+    border:1px solid var(--line);border-radius:8px;background:#fbf7ee;
+    padding:5px 9px;
+  }
+  .field span{font-size:12px;color:var(--muted);flex:none}
+  .field select,.field input{
+    border:0;outline:none;background:transparent;font-size:13.5px;padding:1px 0;
+  }
+  .field input{width:118px}
+  .field select{cursor:pointer;color:var(--ink)}
+  .count{font-size:12px;color:#a99e8c;margin-left:auto;font-variant-numeric:tabular-nums}
+  .send{
+    border:0;border-radius:8px;background:var(--accent);color:#fffaf2;
+    font-size:14px;font-weight:500;padding:9px 20px;cursor:pointer;
+    transition:transform .12s ease, background .15s ease;
+  }
+  .send:hover{background:#a03a22}
+  .send:active{transform:translateY(1px)}
+
+  /* ===== 分类 ===== */
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .tab{
+    border:1px solid var(--line);background:transparent;color:#544a3d;
+    border-radius:999px;padding:6px 14px;font-size:13.5px;cursor:pointer;
+    transition:.15s ease;
+  }
+  .tab:hover{border-color:#c9b79b;background:#fbf7ee}
+  .tab.on{background:var(--ink);border-color:var(--ink);color:#fdf8ee}
+
+  /* ===== 留言 ===== */
+  .feed{display:flex;flex-direction:column;gap:14px}
+  .note{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:15px 17px 11px;box-shadow:var(--shadow);
+    animation:pop .28s ease both;
+  }
+  @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .note-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:8px}
+  .tag{
+    font-size:11.5px;letter-spacing:.4px;padding:2px 8px;border-radius:5px;
+    background:#efe8da;color:#6b5c46;flex:none;
+  }
+  .tag.c-丢{background:var(--accent-soft);color:#93412c}
+  .tag.c-找{background:var(--green-soft);color:#2a5d52}
+  .tag.c-二{background:#eae3f3;color:#5b4a76}
+  .tag.c-帮{background:#f6e7cd;color:#8a5f21}
+  .tag.c-表{background:#f8dfe2;color:#9c3d4c}
+  .tag.c-聊{background:#e4e7ef;color:#4c556e}
+  .who{font-size:13px;color:#3f372d;font-weight:500}
+  .when{font-size:12px;color:#a99e8c;margin-left:auto;flex:none}
+  .body{margin:0;font-size:15px;line-height:1.8;white-space:pre-wrap;word-break:break-word}
+  .note-foot{
+    display:flex;align-items:center;gap:16px;margin-top:11px;padding-top:9px;
+    border-top:1px dashed var(--line);
+  }
+  .act{
+    display:inline-flex;align-items:center;gap:5px;
+    border:0;background:transparent;cursor:pointer;
+    font-size:12.5px;color:var(--muted);padding:2px 0;
+  }
+  .act:hover{color:var(--ink)}
+  .act.on{color:var(--accent)}
+  .act .ic{font-size:13.5px;line-height:1}
+
+  /* 回复 */
+  .replies{margin-top:10px;padding:10px 12px;background:#faf5ea;border-radius:9px;display:none}
+  .replies.open{display:block}
+  .reply{padding:6px 0;font-size:13.5px;line-height:1.7;color:#3d352b}
+  .reply + .reply{border-top:1px solid #efe6d5}
+  .reply b{font-weight:500;color:#7a4a34;margin-right:6px;font-size:12.5px}
+  .reply-form{display:flex;gap:8px;margin-top:8px}
+  .reply-form input{
+    flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;background:#fffdf7;
+    padding:6px 9px;font-size:13px;outline:none;
+  }
+  .reply-form input:focus{border-color:#c9b79b}
+  .reply-form button{
+    border:1px solid var(--line);background:#f2ebdc;border-radius:7px;
+    font-size:12.5px;padding:0 12px;cursor:pointer;flex:none;
+  }
+  .reply-form button:hover{background:#ece2cf}
+
+  /* 空状态 */
+  .empty{
+    border:1px dashed #d3c4a9;border-radius:14px;padding:36px 20px;text-align:center;
+    color:var(--muted);background:rgba(255,253,247,.5);font-size:14px;
+  }
+  .empty strong{display:block;font-family:"Noto Serif SC",serif;font-size:17px;color:var(--ink);margin-bottom:6px;font-weight:600}
+
+  /* ===== 侧栏 ===== */
+  .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:80px}
+  .panel{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:15px 17px 16px;box-shadow:var(--shadow);
+  }
+  .panel h2{
+    font-family:"Noto Serif SC",serif;font-size:14.5px;font-weight:600;
+    margin:0 0 11px;letter-spacing:.5px;
+  }
+  .hot{display:flex;flex-direction:column;gap:9px;margin:0;padding:0;list-style:none}
+  .hot li{display:flex;align-items:baseline;gap:8px;font-size:13.5px}
+  .hot li .n{
+    font-family:"Noto Serif SC",serif;font-size:12px;color:var(--accent);
+    width:14px;flex:none;
+  }
+  .hot li .t{flex:1;min-width:0}
+  .hot li .c{font-size:11.5px;color:#a99e8c;flex:none;font-variant-numeric:tabular-nums}
+  .rules{margin:0;padding-left:17px;font-size:13px;line-height:1.85;color:#4a4238}
+  .rules li{margin-bottom:3px}
+  .rules b{font-weight:500;color:var(--ink)}
+  .note-small{
+    font-size:12px;line-height:1.75;color:var(--muted);
+    border-top:1px solid var(--line);padding-top:10px;margin-top:2px;
+  }
+
+  /* ===== 页脚 · 站长 ===== */
+  .footer{
+    border-top:1px solid var(--line);margin-top:8px;padding:22px 0 34px;
+    display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;
+  }
+  .avatar{
+    width:38px;height:38px;border-radius:50%;flex:none;
+    background:var(--green);color:#f3faf6;
+    display:flex;align-items:center;justify-content:center;
+    font-family:"Noto Serif SC",serif;font-weight:600;font-size:16px;
+  }
+  .footer-txt{flex:1;min-width:220px;font-size:13px;line-height:1.8;color:var(--muted)}
+  .footer-txt .who-name{display:block;font-size:14px;color:var(--ink);font-weight:500;margin-bottom:2px}
+  .footer-txt .who-name span{
+    font-size:11px;color:var(--green);background:var(--green-soft);
+    border-radius:4px;padding:1px 6px;margin-left:7px;font-weight:400;vertical-align:1px;
+  }
+  .footer-txt a{color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line)}
+  .footer-txt a:hover{color:var(--accent);border-color:var(--accent)}
+
+  /* ===== 提示条 ===== */
+  #toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,14px);
+    background:var(--ink);color:#fbf5e9;font-size:13.5px;
+    padding:10px 18px;border-radius:999px;opacity:0;pointer-events:none;
+    transition:.25s ease;z-index:60;max-width:80vw;text-align:center;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:860px){
+    .layout{grid-template-columns:1fr;gap:22px}
+    .side{position:static;order:2}
+    .intro{padding:32px 0 20px}
+    .bar-meta{display:none}
+    .wrap{padding:0 16px}
+    .composer-row{gap:8px}
+    .count{order:2}
+    .send{order:3;margin-left:auto}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 顶栏 ===== -->
+<header class="topbar">
+  <div class="bar wrap">
+    <div class="brand">
+      <span class="mark">墙</span>
+      <span class="brand-txt"><strong>校园墙</strong><small>谁都能贴，谁都能回</small></span>
+    </div>
+    <div class="bar-right">
+      <div class="bar-meta" id="barMeta">—</div>
+      <button class="login-btn" id="loginBtn" type="button">管理入口</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ===== 开场 ===== -->
+  <section class="intro">
+    <div class="kicker">第 12 周 · 还在上课</div>
+    <h1>有事没事，<em>贴一张</em>。</h1>
+    <p>丢东西、找搭子、卖闲置、想跟谁说句话，都往这儿贴。<b>写清楚时间、地点、怎么联系你</b>，别人才能回得上来。</p>
+  </section>
+
+  <div class="layout">
+    <div class="feed-col">
+
+      <!-- ===== 发帖 ===== -->
+      <form class="composer" id="composer">
+        <textarea id="text" maxlength="200" placeholder="比如：周三晚上在二食堂三楼丢了一张饭卡，卡套是墨绿色的，背面贴了个小猫贴纸。捡到的同学麻烦回一句，我请你喝奶茶。"></textarea>
+        <div class="composer-row">
+          <label class="field">
+            <span>贴到</span>
+            <select id="cat">
+              <option>失物招领</option>
+              <option>找搭子</option>
+              <option>二手</option>
+              <option>求帮忙</option>
+              <option>表白</option>
+              <option>随便聊</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>称呼</span>
+            <input id="nick" maxlength="10" placeholder="不填就匿名">
+          </label>
+          <span class="count" id="count">0 / 200</span>
+          <button class="send" type="submit">贴上去</button>
+        </div>
+      </form>
+
+      <!-- ===== 分类 ===== -->
+      <nav class="tabs" id="tabs">
+        <button class="tab on" data-cat="全部" type="button">全部</button>
+        <button class="tab" data-cat="失物招领" type="button">失物招领</button>
+        <button class="tab" data-cat="找搭子" type="button">找搭子</button>
+        <button class="tab" data-cat="二手" type="button">二手</button>
+        <button class="tab" data-cat="求帮忙" type="button">求帮忙</button>
+        <button class="tab" data-cat="表白" type="button">表白</button>
+        <button class="tab" data-cat="随便聊" type="button">随便聊</button>
+      </nav>
+
+      <!-- ===== 留言流 ===== -->
+      <div class="feed" id="feed"></div>
+      <div class="empty" id="empty" hidden>
+        <strong>这一栏还没人说话</strong>
+        要不你先贴一张？第一个说话的人总是有点不好意思，习惯了就好。
+      </div>
+    </div>
+
+    <!-- ===== 侧栏 ===== -->
+    <aside class="side">
+      <div class="panel">
+        <h2>这周被提得最多的</h2>
+        <ul class="hot">
+          <li><span class="n">01</span><span class="t">一教三楼的空调到底几度</span><span class="c">12 条</span></li>
+          <li><span class="n">02</span><span class="t">二食堂三楼涨价了</span><span class="c">9 条</span></li>
+          <li><span class="n">03</span><span class="t">快递站中午排队到路口</span><span class="c">7 条</span></li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <h2>贴之前看一眼</h2>
+        <ol class="rules">
+          <li>别贴别人的<b>姓名、学号、手机号</b>，人家没同意就不行。</li>
+          <li>二手别放收款码，<b>当面看货再给钱</b>。</li>
+          <li>有意见可以说，<b>别指名道姓骂人</b>。管理员看到直接删。</li>
+        </ol>
+      </div>
+
+      <div class="panel">
+        <div class="note-small">
+          这是个演示页面：留言、点赞、回复都存在你自己的浏览器里，换台设备就看不到。<br>
+          真要上线，还得接学校账号和后台审核，那是另一件事。
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===== 页脚 · 站长 ===== -->
+  <footer class="footer">
+    <div class="avatar">杨</div>
+    <div class="footer-txt">
+      <span class="who-name">杨天宇<span>站长</span></span>
+      这堵墙是他搭的。分类不够用、看到有人乱贴、页面出毛病，都跟他说一声，他改得快。
+    </div>
+  </footer>
+</main>
+
+<div id="toast"></div>
+
+<!-- ===== 登录弹层 ===== -->
+<div class="mask" id="mask">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h3 id="mTitle">管理入口</h3>
+    <p class="sub">站长自己用的。真忘了密码也不用急，页面源码里就有——这东西本来就挡不住谁。</p>
+    <form id="loginForm">
+      <label>邮箱
+        <input id="mail" type="email" placeholder="yangtianyu@campus.edu" autocomplete="username">
+      </label>
+      <label>密码
+        <input id="pwd" type="password" placeholder="••••••••" autocomplete="current-password">
+      </label>
+      <div class="err" id="err"></div>
+      <div class="row">
+        <button class="primary" type="submit">进去</button>
+        <button class="ghost" type="button" id="cancelLogin">算了</button>
+      </div>
+    </form>
+    <div class="demo">
+      演示账号：yangtianyu@campus.edu ／ wall2026<br>
+      这是写死在页面里的假账号，谁都能看见。别拿它当真的密码用。
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== 数据：几条示范留言（时间在打开页面时往前算） ===== */
+const M = m => Date.now() - m * 60000;
+
+const SEEDS = [
+  {
+    id:'s1', cat:'失物招领', author:'匿名', ts:M(9), likes:16, liked:false,
+    body:'捡到一把钥匙，挂着一只很旧的熊猫挂件。掉在体育馆西门台阶上，我交给门卫室大爷了，跟他说了一声。去认领报“熊猫钥匙”就行。',
+    replies:[
+      {author:'失主本人？', body:'是不是熊猫耳朵掉了一小块漆那只……我今天找了一上午，谢谢谢谢。', ts:M(6)}
+    ]
+  },
+  {
+    id:'s2', cat:'找搭子', author:'跑不动的大三', ts:M(41), likes:23, liked:false,
+    body:'周五晚上七点想去操场跑五公里，但我一个人跑两圈就开始走。有没有人一起，配速慢点无所谓，能边跑边聊天的那种。',
+    replies:[
+      {author:'六点半下课', body:'我我我，我大概七分半一公里，你嫌慢就说。', ts:M(33)},
+      {author:'匿名', body:'加一个，我负责在最后一圈催你们冲刺。', ts:M(12)}
+    ]
+  },
+  {
+    id:'s3', cat:'二手', author:'宿舍四楼', ts:M(76), likes:8, liked:false,
+    body:'出一台二手打印机，惠普的，用了两年。卡纸有点脾气，得轻轻拍一下左下角，拍完就好。三十块，宿舍楼下自提，我帮你搬下去。',
+    replies:[]
+  },
+  {
+    id:'s4', cat:'求帮忙', author:'匿名', ts:M(112), likes:11, liked:false,
+    body:'教务系统是不是又进不去了？我密码输了三遍，现在有点担心账号被我锁了。有没有人今天登进去过，回我一句让我安心点。',
+    replies:[
+      {author:'隔壁班', body:'进不去，早上九点就这样了，不是你的问题。', ts:M(104)}
+    ]
+  },
+  {
+    id:'s5', cat:'随便聊', author:'四楼靠窗', ts:M(168), likes:34, liked:false,
+    body:'图书馆四楼靠窗那排的空调好像只有两个档：冷，和更冷。我昨天穿外套戴帽子坐了两个小时，出来手是凉的。',
+    replies:[
+      {author:'匿名', body:'带个毯子吧，我上学期就放弃了，现在固定坐中间那排。', ts:M(150)}
+    ]
+  },
+  {
+    id:'s6', cat:'表白', author:'匿名', ts:M(240), likes:41, liked:false,
+    body:'想跟每天晚上在三教 302 自习、一直用蓝色耳机的那位说一句：你起身关灯的时候，我收拾书包的速度会突然变快。没别的意思，就是想说一声。',
+    replies:[
+      {author:'路过的', body:'这条我看了三遍。', ts:M(210)}
+    ]
+  },
+  {
+    id:'s7', cat:'失物招领', author:'打球那位', ts:M(320), likes:5, liked:false,
+    body:'周四下午在篮球场最里面那个筐底下，捡到一个黑色水杯，杯身贴了张“别再丢了”的贴纸，现在看着有点讽刺。放体育馆器材室窗口了。',
+    replies:[]
+  },
+  {
+    id:'s8', cat:'找搭子', author:'想学游泳', ts:M(430), likes:13, liked:false,
+    body:'想学游泳，但一个人去泳池实在不敢下水。有没有会游的同学愿意带一下，我请吃饭，真的请。周六下午我都有空。',
+    replies:[
+      {author:'泳协的', body:'周六下午泳池人少，你来东门集合，我们一般两点到。', ts:M(400)}
+    ]
+  }
+];
+
+/* ===== 状态 ===== */
+const KEY = 'campus_wall_v1';
+let posts = load();
+let filter = '全部';
+
+/* 演示用的站长账号：写死在页面里，只做前端判断 */
+const ADMIN = {mail:'yangtianyu@campus.edu', pwd:'wall2026', name:'杨天宇'};
+let admin = false;
+try{ admin = localStorage.getItem('campus_wall_admin') === '1'; }catch(e){}
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw){
+      const arr = JSON.parse(raw);
+      if(Array.isArray(arr) && arr.length) return arr.map(p => Object.assign({liked:false, replies:[]}, p));
+    }
+  }catch(e){}
+  return SEEDS.map(p => JSON.parse(JSON.stringify(p)));
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(posts)); }catch(e){}
+}
+
+/* ===== 工具 ===== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function ago(ts){
+  const d = Math.floor((Date.now() - ts) / 60000);
+  if(d < 1) return '刚刚';
+  if(d < 60) return d + ' 分钟前';
+  const h = Math.floor(d / 60);
+  if(h < 24) return h + ' 小时前';
+  return Math.floor(h / 24) + ' 天前';
+}
+const tagClass = c => ({'失物招领':'c-丢','找搭子':'c-找','二手':'c-二','求帮忙':'c-帮','表白':'c-表','随便聊':'c-聊'}[c] || '');
+
+let toastTimer;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ===== 头部统计 ===== */
+function renderMeta(){
+  const today = posts.filter(p => Date.now() - p.ts < 86400000).length;
+  $('#barMeta').innerHTML = '已经贴了 <b>' + posts.length + '</b> 条 · 今天 <b>' + today + '</b> 条';
+}
+
+/* ===== 渲染留言 ===== */
+function render(){
+  const list = filter === '全部' ? posts : posts.filter(p => p.cat === filter);
+  const feed = $('#feed');
+  feed.innerHTML = list.map(p => {
+    const replies = (p.replies || []).map(r =>
+      '<div class="reply"><b>' + esc(r.author) + '</b>' + esc(r.body) + '</div>'
+    ).join('');
+    return (
+      '<article class="note" data-id="' + p.id + '">' +
+        '<div class="note-head">' +
+          '<span class="tag ' + tagClass(p.cat) + '">' + esc(p.cat) + '</span>' +
+          '<span class="who">' + esc(p.author) + '</span>' +
+          '<span class="when">' + ago(p.ts) + '</span>' +
+        '</div>' +
+        '<p class="body">' + esc(p.body) + '</p>' +
+        '<div class="note-foot">' +
+          '<button class="act like' + (p.liked ? ' on' : '') + '" data-act="like">' +
+            '<span class="ic">' + (p.liked ? '♥' : '♡') + '</span><span class="num">' + p.likes + '</span>' +
+          '</button>' +
+          '<button class="act" data-act="reply">' +
+            '<span class="ic">💬</span><span>' + (p.replies && p.replies.length ? p.replies.length + ' 条回复' : '回一句') + '</span>' +
+          '</button>' +
+          (admin ? '<button class="act del" data-act="del"><span class="ic">✕</span><span>删除</span></button>' : '') +
+        '</div>' +
+        '<div class="replies" data-replies>' + replies +
+          '<form class="reply-form" data-act="send">' +
+            '<input maxlength="80" placeholder="说点什么，别太长">' +
+            '<button type="submit">回</button>' +
+          '</form>' +
+        '</div>' +
+      '</article>'
+    );
+  }).join('');
+
+  $('#empty').hidden = list.length > 0;
+  renderMeta();
+}
+
+/* ===== 交互 ===== */
+$('#feed').addEventListener('click', e => {
+  const btn = e.target.closest('.act');
+  if(!btn) return;
+  const note = btn.closest('.note');
+  const post = posts.find(p => p.id === note.dataset.id);
+  if(!post) return;
+
+  if(btn.dataset.act === 'like'){
+    post.liked = !post.liked;
+    post.likes += post.liked ? 1 : -1;
+    btn.classList.toggle('on', post.liked);
+    btn.querySelector('.ic').textContent = post.liked ? '♥' : '♡';
+    btn.querySelector('.num').textContent = post.likes;
+    save();
+  }
+  if(btn.dataset.act === 'reply'){
+    const box = note.querySelector('[data-replies]');
+    box.classList.toggle('open');
+    if(box.classList.contains('open')){
+      const input = box.querySelector('input');
+      if(input) input.focus();
+    }
+  }
+  if(btn.dataset.act === 'del'){
+    posts = posts.filter(p => p.id !== post.id);
+    save();
+    render();
+    toast('删了，找不回来。');
+  }
+});
+
+$('#feed').addEventListener('submit', e => {
+  const form = e.target.closest('.reply-form');
+  if(!form) return;
+  e.preventDefault();
+  const note = form.closest('.note');
+  const post = posts.find(p => p.id === note.dataset.id);
+  const input = form.querySelector('input');
+  const val = input.value.trim();
+  if(!val){ toast('还没写字呢'); return; }
+  post.replies.push({author:'匿名', body:val, ts:Date.now()});
+  input.value = '';
+  save();
+  render();
+  const again = document.querySelector('.note[data-id="' + post.id + '"] [data-replies]');
+  if(again){ again.classList.add('open'); const i = again.querySelector('input'); if(i) i.focus(); }
+  toast('回了。等对方看见。');
+});
+
+/* 分类切换 */
+$('#tabs').addEventListener('click', e => {
+  const tab = e.target.closest('.tab');
+  if(!tab) return;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t === tab));
+  filter = tab.dataset.cat;
+  render();
+});
+
+/* 发帖 */
+$('#text').addEventListener('input', e => {
+  $('#count').textContent = e.target.value.length + ' / 200';
+});
+
+$('#composer').addEventListener('submit', e => {
+  e.preventDefault();
+  const text = $('#text').value.trim();
+  const nick = $('#nick').value.trim();
+  if(text.length < 4){ toast('多写两个字吧，不然别人不知道你在说什么'); return; }
+  posts.unshift({
+    id:'u' + Date.now(),
+    cat: $('#cat').value,
+    author: nick || '匿名',
+    ts: Date.now(),
+    likes: 0, liked: false,
+    body: text,
+    replies: []
+  });
+  save();
+  $('#text').value = '';
+  $('#count').textContent = '0 / 200';
+  filter = '全部';
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.cat === '全部'));
+  render();
+  window.scrollTo({top: 200, behavior:'smooth'});
+  toast('贴好了。有人看到会回你。');
+});
+
+/* ===== 登录 / 退出 ===== */
+function paintAuth(){
+  const b = $('#loginBtn');
+  if(admin){
+    b.textContent = ADMIN.name + ' · 退出';
+    b.classList.add('admin');
+  }else{
+    b.textContent = '管理入口';
+    b.classList.remove('admin');
+  }
+}
+
+function openMask(){
+  $('#err').textContent = '';
+  $('#mail').value = '';
+  $('#pwd').value = '';
+  $('#mask').classList.add('open');
+  setTimeout(() => { const m = $('#mail'); if(m) m.focus(); }, 60);
+}
+function closeMask(){ $('#mask').classList.remove('open'); }
+
+$('#loginBtn').addEventListener('click', () => {
+  if(admin){
+    admin = false;
+    try{ localStorage.removeItem('campus_wall_admin'); }catch(e){}
+    paintAuth(); render();
+    toast('退出了，删除按钮收起来了。');
+    return;
+  }
+  openMask();
+});
+$('#cancelLogin').addEventListener('click', closeMask);
+$('#mask').addEventListener('click', e => { if(e.target.id === 'mask') closeMask(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeMask(); });
+
+$('#loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const mail = $('#mail').value.trim().toLowerCase();
+  const pwd = $('#pwd').value;
+  if(mail === ADMIN.mail && pwd === ADMIN.pwd){
+    admin = true;
+    try{ localStorage.setItem('campus_wall_admin', '1'); }catch(err){}
+    closeMask(); paintAuth(); render();
+    toast('登进来了。每条留言右边多了个删除。');
+  }else{
+    $('#err').textContent = '邮箱或密码不对，再对一遍。';
+  }
+});
+
+paintAuth();
+render();
+
+/* 每 60 秒刷一次相对时间 */
+setInterval(() => { if(filter === '全部' || filter){ renderMeta(); } }, 60000);
+</script>
+</body>
+</html>
